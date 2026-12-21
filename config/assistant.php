@@ -127,6 +127,7 @@ return [
         'geometry_columns',
         'personal_access_tokens',
         'verification_codes',
+        'users',
     ],
 
     'features' => [

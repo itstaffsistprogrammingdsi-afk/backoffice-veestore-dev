@@ -14,13 +14,14 @@ class PointRate
     }
 
     /** Rupiah → Poin */
-    public static function toPoints(float $amountIdr, string $round = null): int
+    public static function toPoints(float $amountIdr, ?string $round = null): int
     {
         $ppidr = max(self::pointsPerIdr(), 0.0);
-        $raw   = $amountIdr * $ppidr;
-        $mode  = $round ?: (Settings::get('points.rate', [])['rounding'] ?? 'floor');
+        $raw = $amountIdr * $ppidr;
+        $mode = $round ?: (Settings::get('points.rate', [])['rounding'] ?? 'floor');
+
         return match ($mode) {
-            'ceil'  => (int) ceil($raw),
+            'ceil' => (int) ceil($raw),
             'round' => (int) round($raw),
             default => (int) floor($raw),
         };
@@ -30,7 +31,10 @@ class PointRate
     public static function toIdr(int $points): float
     {
         $ppidr = self::pointsPerIdr();
-        if ($ppidr <= 0) return 0.0;
+        if ($ppidr <= 0) {
+            return 0.0;
+        }
+
         return $points / $ppidr;
     }
 }

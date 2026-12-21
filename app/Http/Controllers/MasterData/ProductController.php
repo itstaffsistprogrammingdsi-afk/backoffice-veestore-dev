@@ -10,6 +10,7 @@ use App\Models\ProductImage;
 use App\Models\ProductPrice;
 use App\Models\ProductSpecification;
 use App\Models\Unit;
+use App\Support\UploadedImageExtension;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -480,7 +481,7 @@ class ProductController extends Controller
     ): array {
         $slug = Str::slug($productName ?: 'produk');
         $extension = strtolower(
-            $file->getClientOriginalExtension()
+            UploadedImageExtension::resolve($file)
         );
 
         $filename = sprintf(

@@ -5,17 +5,20 @@ namespace App\Http\Controllers\Management;
 use App\Http\Controllers\Controller;
 use App\Models\Backoffice\Permission;
 use App\Models\Backoffice\Role;
+use App\Support\PrivilegedAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Ambil roles & permissions dari koneksi backoffice
+        abort_unless($request->user()?->can('view management-role-permissions'), 403);
+
         $roles = Role::on('immostore_backoffice')
             ->with('permissions:id,name') // eager load untuk hindari N+1
             ->orderBy('name')->get();
@@ -66,24 +69,75 @@ class RolePermissionController extends Controller
 
     public function update(Request $request)
     {
-        // Input berbentuk: matrix[role_id][] = permission_name
-        $matrix = (array) $request->input('matrix', []);
+        $actor = $request->user();
+        abort_unless($actor?->can('update management-role-permissions'), 403);
+
+        $validated = $request->validate([
+            'matrix' => ['required', 'array'],
+            'matrix.*' => ['array'],
+            'matrix.*.*' => ['string'],
+        ]);
+
+        $matrix = $validated['matrix'];
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        DB::connection('immostore_backoffice')->transaction(function () use ($matrix) {
-            // Ambil semua role sekali jalan
-            $roles = Role::on('immostore_backoffice')->get()->keyBy('id');
+        DB::connection('immostore_backoffice')->transaction(function () use ($matrix, $actor) {
+            $roles = Role::on('immostore_backoffice')
+                ->with('permissions')
+                ->get()
+                ->keyBy('id');
 
-            foreach ($roles as $roleId => $role) {
-                $names = array_values(array_unique((array) ($matrix[$roleId] ?? [])));
+            $actorIsSuperAdmin = PrivilegedAccess::isSuperAdmin($actor);
+            $actorPermissionNames = $actorIsSuperAdmin
+                ? collect()
+                : PrivilegedAccess::permissionNames($actor);
+            $actorRoleIds = $actorIsSuperAdmin
+                ? collect()
+                : $actor->roles()->pluck('id')->map(fn ($id): string => (string) $id);
 
-                // Ambil Permission model berdasarkan name pada koneksi yang sama
+            foreach ($matrix as $roleId => $names) {
+                $role = $roles->get((string) $roleId);
+
+                if (! $role) {
+                    throw ValidationException::withMessages([
+                        'matrix' => 'Peran tidak ditemukan.',
+                    ]);
+                }
+
+                $requestedNames = collect($names)
+                    ->map(fn ($name): string => trim((string) $name))
+                    ->filter()
+                    ->unique()
+                    ->values();
+
                 $permModels = Permission::on('immostore_backoffice')
-                    ->whereIn('name', $names)
+                    ->whereIn('name', $requestedNames->all())
                     ->get();
 
-                // Sinkronkan; role yang tidak dicentang permission-nya akan dikosongkan
+                if ($permModels->count() !== $requestedNames->count()) {
+                    throw ValidationException::withMessages([
+                        'matrix' => 'Terdapat hak akses yang tidak valid.',
+                    ]);
+                }
+
+                if (! $actorIsSuperAdmin) {
+                    if (PrivilegedAccess::isPrivilegedRoleName($role->name)) {
+                        abort(403, 'Hak akses peran Superadmin hanya dapat diubah oleh Superadmin.');
+                    }
+
+                    if ($actorRoleIds->contains((string) $role->getKey())) {
+                        abort(403, 'Anda tidak dapat mengubah hak akses peran Anda sendiri.');
+                    }
+
+                    $rolePermissionNames = $role->permissions->pluck('name');
+
+                    if ($rolePermissionNames->diff($actorPermissionNames)->isNotEmpty()
+                        || $requestedNames->diff($actorPermissionNames)->isNotEmpty()) {
+                        abort(403, 'Anda tidak dapat mengubah hak akses peran yang melebihi kewenangan Anda.');
+                    }
+                }
+
                 $role->syncPermissions($permModels);
             }
         });

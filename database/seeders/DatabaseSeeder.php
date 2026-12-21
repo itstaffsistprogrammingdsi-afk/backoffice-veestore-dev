@@ -16,10 +16,6 @@ class DatabaseSeeder extends Seeder
             */
 
             CustomerSeeder::class,
-          
-
-            
-           
 
             /*
             |--------------------------------------------------------------------------
@@ -52,6 +48,7 @@ class DatabaseSeeder extends Seeder
 
             WarehousePermissionSeeder::class,
             BackofficeRolePermissionSeeder::class,
+            BackofficeSecurityPermissionSeeder::class,
             StoreSchedulePermissionSeeder::class,
         ]);
     }

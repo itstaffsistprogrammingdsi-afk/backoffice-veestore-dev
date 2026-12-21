@@ -4,6 +4,7 @@ namespace App\Http\Controllers\MasterData;
 
 use App\Http\Controllers\Controller;
 use App\Models\Store;
+use App\Support\UploadedImageExtension;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -777,12 +778,11 @@ class StoreController extends Controller
         UploadedFile $file
     ): string {
         $extension = strtolower(
-            $file->getClientOriginalExtension()
-                ?: $file->extension()
-                ?: 'jpg'
+            UploadedImageExtension::resolve($file)
         );
 
         $fileName = (string) Str::uuid().'.'.$extension;
+
         $relativeDirectory = 'uploads/stores';
         $absoluteDirectory = public_path($relativeDirectory);
 

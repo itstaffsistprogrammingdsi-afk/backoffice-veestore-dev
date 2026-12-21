@@ -8,7 +8,7 @@ class UpdateTransactionRewardRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return $this->user()?->can('update settings-app-customer-loyalty-point-transaction-reward') ?? false;
     }
 
     public function rules(): array

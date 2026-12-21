@@ -167,7 +167,9 @@ Route::get('/home', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::get('/auth/login-basic', [AuthController::class, 'showLogin'])->name('auth-login-basic');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:login')
+        ->name('login.attempt');
 
     Route::get('/auth/register-basic', [AuthController::class, 'showRegister'])->name('auth-register-basic');
 
@@ -309,53 +311,67 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::prefix('settings')->name('settings.')->group(function () {
-        Route::get('app/points', [PointSettingController::class, 'edit'])->name('points.edit');
-        Route::post('app/points', [PointSettingController::class, 'update'])->name('points.update');
+        Route::get('app/points', [PointSettingController::class, 'edit'])
+            ->middleware('permission:view settings-app-points')
+            ->name('points.edit');
+        Route::post('app/points', [PointSettingController::class, 'update'])
+            ->middleware('permission:update settings-app-points')
+            ->name('points.update');
 
         Route::get(
             'app/stock-barrier-alerts',
             [StockBarrierAlertSettingController::class, 'edit']
-        )->name('stock-barrier-alerts.edit');
+        )->middleware('permission:view settings-app-stock-barrier-alerts')
+            ->name('stock-barrier-alerts.edit');
 
         Route::post(
             'app/stock-barrier-alerts',
             [StockBarrierAlertSettingController::class, 'update']
-        )->name('stock-barrier-alerts.update');
+        )->middleware('permission:update settings-app-stock-barrier-alerts')
+            ->name('stock-barrier-alerts.update');
 
         Route::get(
             'app/customer-loyalty-point-transaction-reward',
             [CustomerLoyaltyPointTransactionRewardController::class, 'edit']
-        )->name('app.customer-loyalty-point-transaction-reward.edit');
+        )->middleware('permission:view settings-app-customer-loyalty-point-transaction-reward')
+            ->name('app.customer-loyalty-point-transaction-reward.edit');
 
         Route::post(
             'app/customer-loyalty-point-transaction-reward',
             [CustomerLoyaltyPointTransactionRewardController::class, 'update']
-        )->name('app.customer-loyalty-point-transaction-reward.update');
+        )->middleware('permission:update settings-app-customer-loyalty-point-transaction-reward')
+            ->name('app.customer-loyalty-point-transaction-reward.update');
 
         Route::get(
             'app/affiliate-points/inviter',
             [AffiliatePointsInviterController::class, 'edit']
-        )->name('app.affiliate-points.inviter.edit');
+        )->middleware('permission:view settings-app-affiliate-points-inviter')
+            ->name('app.affiliate-points.inviter.edit');
 
         Route::post(
             'app/affiliate-points/inviter',
             [AffiliatePointsInviterController::class, 'update']
-        )->name('app.affiliate-points.inviter.update');
+        )->middleware('permission:update settings-app-affiliate-points-inviter')
+            ->name('app.affiliate-points.inviter.update');
 
         Route::get(
             'app/affiliate-points/invitee',
             [AffiliatePointsInviteeController::class, 'edit']
-        )->name('app.affiliate-points.invitee.edit');
+        )->middleware('permission:view settings-app-affiliate-points-invitee')
+            ->name('app.affiliate-points.invitee.edit');
 
         Route::post(
             'app/affiliate-points/invitee',
             [AffiliatePointsInviteeController::class, 'update']
-        )->name('app.affiliate-points.invitee.update');
+        )->middleware('permission:update settings-app-affiliate-points-invitee')
+            ->name('app.affiliate-points.invitee.update');
 
         Route::get('integrations', [IntegrationController::class, 'edit'])
+            ->middleware('permission:view settings-integrations')
             ->name('integrations.edit');
 
         Route::post('integrations/verify', [IntegrationController::class, 'verify'])
+            ->middleware('permission:view settings-integrations')
             ->name('integrations.verify');
     });
 
@@ -369,6 +385,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/orders', [EcommerceOrderController::class, 'index'])->name('orders.index');
             Route::put('/orders/{id}', [EcommerceOrderController::class, 'update'])
                 ->whereUuid('id')
+                ->middleware('permission:update ecommerce-orders')
                 ->name('orders.update');
             Route::get('/orders/{id}', [EcommerceOrderController::class, 'show'])
                 ->whereUuid('id')
@@ -381,6 +398,7 @@ Route::middleware('auth')->group(function () {
                 ->name('rejections.index');
             Route::post('/rejections/{id}/resolve', [EcommerceRejectionReviewController::class, 'resolve'])
                 ->whereUuid('id')
+                ->middleware('permission:update ecommerce-orders')
                 ->name('rejections.resolve');
         });
 
@@ -543,10 +561,18 @@ Route::middleware('auth')->group(function () {
         Route::put('ecommerce-banners/{ecommerce_banner}', [EcommerceBannerController::class, 'update'])->whereUuid('ecommerce_banner')->name('ecommerce-banners.update');
         Route::delete('ecommerce-banners/{ecommerce_banner}', [EcommerceBannerController::class, 'destroy'])->whereUuid('ecommerce_banner')->name('ecommerce-banners.destroy');
 
-        Route::get('users', [UserManageController::class, 'index'])->name('users.index');
-        Route::post('users', [UserManageController::class, 'store'])->name('users.store');
-        Route::put('users/{user}', [UserManageController::class, 'update'])->name('users.update');
-        Route::delete('users/{user}', [UserManageController::class, 'destroy'])->name('users.destroy');
+        Route::get('users', [UserManageController::class, 'index'])
+            ->middleware('permission:view management-account-users')
+            ->name('users.index');
+        Route::post('users', [UserManageController::class, 'store'])
+            ->middleware('permission:create management-account-users')
+            ->name('users.store');
+        Route::put('users/{user}', [UserManageController::class, 'update'])
+            ->middleware('permission:update management-account-users')
+            ->name('users.update');
+        Route::delete('users/{user}', [UserManageController::class, 'destroy'])
+            ->middleware('permission:delete management-account-users')
+            ->name('users.destroy');
 
         Route::get('partners', [PartnerController::class, 'index'])->name('partners.index');
         Route::post('partners', [PartnerController::class, 'store'])->name('partners.store');
@@ -597,15 +623,32 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::prefix('management')->name('management.')->group(function () {
-        Route::resource('roles-backoffice', BackofficeRoleController::class)->except(['show', 'create', 'edit']);
+        Route::get('roles-backoffice', [BackofficeRoleController::class, 'index'])
+            ->middleware('permission:view management-roles-backoffice')
+            ->name('roles-backoffice.index');
+        Route::post('roles-backoffice', [BackofficeRoleController::class, 'store'])
+            ->middleware('permission:create management-roles-backoffice')
+            ->name('roles-backoffice.store');
+        Route::put('roles-backoffice/{role}', [BackofficeRoleController::class, 'update'])
+            ->middleware('permission:update management-roles-backoffice')
+            ->name('roles-backoffice.update');
+        Route::delete('roles-backoffice/{role}', [BackofficeRoleController::class, 'destroy'])
+            ->middleware('permission:delete management-roles-backoffice')
+            ->name('roles-backoffice.destroy');
 
-        Route::get('user-roles', [UserRoleController::class, 'index'])->name('user-roles.index');
-        Route::post('user-roles/{user}/sync', [UserRoleController::class, 'sync'])->name('user-roles.sync');
+        Route::get('user-roles', [UserRoleController::class, 'index'])
+            ->middleware('permission:view management-user-roles')
+            ->name('user-roles.index');
+        Route::post('user-roles/{user}/sync', [UserRoleController::class, 'sync'])
+            ->middleware('permission:update management-user-roles')
+            ->name('user-roles.sync');
 
         Route::get('role-permissions', [RolePermissionController::class, 'index'])
+            ->middleware('permission:view management-role-permissions')
             ->name('role-permissions.index');
 
         Route::put('role-permissions', [RolePermissionController::class, 'update'])
+            ->middleware('permission:update management-role-permissions')
             ->name('role-permissions.update');
 
         Route::get('request-labels', [LabelPrintRequestApprovalController::class, 'index'])
@@ -930,25 +973,28 @@ Route::middleware('auth')->group(function () {
             ->whereUuid('item')
             ->name('anomali-item.location-history-json');
 
-        Route::prefix('data-customer')->name('data-customer.')->group(function () {
-            Route::get('/', [MonitoringDataCustomerController::class, 'index'])
-                ->name('index');
+        Route::prefix('data-customer')->name('data-customer.')
+            ->middleware('permission:view monitoring-data-customer')
+            ->group(function () {
+                Route::get('/', [MonitoringDataCustomerController::class, 'index'])
+                    ->name('index');
 
-            Route::get('/export', [MonitoringDataCustomerController::class, 'export'])
-                ->name('export');
+                Route::get('/export', [MonitoringDataCustomerController::class, 'export'])
+                    ->middleware('permission:export monitoring-data-customer')
+                    ->name('export');
 
-            Route::get('/regencies', [MonitoringDataCustomerController::class, 'regencies'])
-                ->name('regencies');
+                Route::get('/regencies', [MonitoringDataCustomerController::class, 'regencies'])
+                    ->name('regencies');
 
-            Route::get('/districts', [MonitoringDataCustomerController::class, 'districts'])
-                ->name('districts');
+                Route::get('/districts', [MonitoringDataCustomerController::class, 'districts'])
+                    ->name('districts');
 
-            Route::get('/villages', [MonitoringDataCustomerController::class, 'villages'])
-                ->name('villages');
+                Route::get('/villages', [MonitoringDataCustomerController::class, 'villages'])
+                    ->name('villages');
 
-            Route::get('/postal-code', [MonitoringDataCustomerController::class, 'postalCode'])
-                ->name('postal-code');
-        });
+                Route::get('/postal-code', [MonitoringDataCustomerController::class, 'postalCode'])
+                    ->name('postal-code');
+            });
 
         Route::get('promo-usage', fn () => redirect()->route('monitoring.promo-loyalty.index', [
             'dataset' => 'promoUsageRows',

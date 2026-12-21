@@ -281,6 +281,37 @@ class AssistantSecurityTest extends TestCase
         $this->assertArrayHasKey('row_count', $payload);
     }
 
+    public function test_restricted_user_cannot_bypass_customer_pii_scope_with_alternative_sql_syntax(): void
+    {
+        $user = $this->restrictedUser();
+
+        foreach ([
+            'select * from ONLY public."customers" limit 1',
+            'select * from stores, customers limit 1',
+            'select * from "customers" limit 1',
+        ] as $sql) {
+            $result = $this->actingAs($user)->callTool(QueryDataTool::class, [
+                'sql' => $sql,
+                'limit' => 1,
+            ]);
+
+            $this->assertArrayHasKey('error', $result);
+            $this->assertSame('forbidden', $result['answer_status']);
+            $this->assertArrayNotHasKey('rows', $result);
+        }
+    }
+
+    public function test_query_data_rejects_sensitive_columns_even_when_aliased(): void
+    {
+        $result = $this->actingAs($this->admin())->callTool(QueryDataTool::class, [
+            'sql' => 'select password as harmless from users limit 1',
+            'limit' => 1,
+        ]);
+
+        $this->assertArrayHasKey('error', $result);
+        $this->assertArrayNotHasKey('rows', $result);
+    }
+
     /**
      * @param  class-string  $tool
      * @param  array<string, mixed>  $arguments

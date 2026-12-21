@@ -5,6 +5,7 @@ namespace App\Http\Controllers\MasterData;
 use App\Http\Controllers\Controller;
 use App\Models\ProductCategory;
 use App\Models\ProductCategoryGroup;
+use App\Support\UploadedImageExtension;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -223,9 +224,7 @@ class ProductCategoryController extends Controller
     private function storeImageAndReturnUrl(UploadedFile $file): string
     {
         $extension = strtolower(
-            $file->getClientOriginalExtension()
-                ?: $file->extension()
-                ?: 'jpg'
+            UploadedImageExtension::resolve($file)
         );
 
         $fileName = (string) Str::uuid().'.'.$extension;

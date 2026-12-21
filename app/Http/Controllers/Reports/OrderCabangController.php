@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class OrderCabangController extends Controller
@@ -275,60 +276,83 @@ class OrderCabangController extends Controller
     {
         $this->ensureNotTransfer($order);
 
-        if (! in_array(strtolower((string) $order->status), ['approved', 'partial_approved', 'processing', 'packing', 'shipped', 'partial_received'], true)) {
-            return back()->withErrors(['status' => 'Order belum dapat diterima. Pastikan order sudah disetujui terlebih dahulu.']);
-        }
-
         $data = $request->validate([
             'received_qty' => ['required', 'array', 'min:1'],
             'received_qty.*' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $details = $order->details()
-            ->select(['id', 'product_id', 'approved_qty', 'received_qty'])
-            ->get()
-            ->keyBy('id');
-
-        if ($details->isEmpty()) {
-            return back()->withErrors(['status' => 'Detail order tidak ditemukan.']);
-        }
-
         $receivedInput = $data['received_qty'];
 
-        foreach (array_keys($receivedInput) as $detailId) {
-            if (! $details->has($detailId)) {
-                return back()->withErrors(['status' => 'Detail penerimaan tidak valid.']);
-            }
-        }
+        DB::transaction(function () use ($order, $receivedInput, $reservations): void {
+            $lockedOrder = StoreOrder::query()
+                ->whereKey($order->getKey())
+                ->lockForUpdate()
+                ->first();
 
-        foreach ($details as $detail) {
-            $received = (int) ($receivedInput[$detail->id] ?? $detail->received_qty ?? 0);
-            if ($received > (int) ($detail->approved_qty ?? 0)) {
-                return back()->withErrors(['status' => 'Qty diterima tidak boleh melebihi qty yang disetujui.']);
+            if (! $lockedOrder) {
+                throw ValidationException::withMessages([
+                    'status' => 'Order tidak ditemukan.',
+                ]);
             }
-        }
 
-        DB::transaction(function () use ($order, $details, $receivedInput, $reservations): void {
+            if (! in_array(strtolower((string) $lockedOrder->status), ['approved', 'partial_approved', 'processing', 'packing', 'shipped', 'partial_received'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Order belum dapat diterima atau sudah selesai diproses.',
+                ]);
+            }
+
+            $details = $lockedOrder->details()
+                ->select(['id', 'product_id', 'approved_qty', 'received_qty'])
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($details->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Detail order tidak ditemukan.',
+                ]);
+            }
+
+            foreach (array_keys($receivedInput) as $detailId) {
+                if (! $details->has($detailId)) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Detail penerimaan tidak valid.',
+                    ]);
+                }
+            }
+
+            $receivedByDetail = [];
+
             foreach ($details as $detail) {
                 $received = (int) ($receivedInput[$detail->id] ?? $detail->received_qty ?? 0);
 
+                if ($received > (int) ($detail->approved_qty ?? 0)) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Qty diterima tidak boleh melebihi qty yang disetujui.',
+                    ]);
+                }
+
+                $receivedByDetail[(string) $detail->id] = $received;
+            }
+
+            foreach ($details as $detail) {
                 DB::table('store_order_details')
                     ->where('id', $detail->id)
                     ->update([
-                        'received_qty' => $received,
+                        'received_qty' => $receivedByDetail[(string) $detail->id],
                         'updated_at' => now(),
                     ]);
             }
 
-            $allReceived = $details->every(function ($detail) use ($receivedInput): bool {
+            $allReceived = $details->every(function ($detail) use ($receivedByDetail): bool {
                 $approved = (int) ($detail->approved_qty ?? 0);
-                $received = (int) ($receivedInput[$detail->id] ?? $detail->received_qty ?? 0);
 
-                return $approved === 0 || $received >= $approved;
+                return $approved === 0
+                    || $receivedByDetail[(string) $detail->id] >= $approved;
             });
 
-            $order->update(['status' => $allReceived ? 'received' : 'partial_received']);
-            $reservations->completeStoreOrder($order->id);
+            $lockedOrder->update(['status' => $allReceived ? 'received' : 'partial_received']);
+            $reservations->completeStoreOrder((string) $lockedOrder->id);
         });
 
         return back()->with('success', 'Penerimaan disimpan. Qty dipesan berkurang sesuai qty yang sudah diterima.');

@@ -1,0 +1,55 @@
+name: Quality
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  php:
+    name: PHP audit, style, analysis, unit tests
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: testing
+      APP_KEY: "base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10="
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_DATABASE: veestore_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      IMS_BO_DB_HOST: 127.0.0.1
+      IMS_BO_DB_PORT: "5432"
+      IMS_BO_DB_DATABASE: veestore_bo_test
+      IMS_BO_DB_USERNAME: postgres
+      IMS_BO_DB_PASSWORD: postgres
+      POS_DB_HOST: 127.0.0.1
+      POS_DB_PORT: "5432"
+      POS_DB_DATABASE: veestore_pos_test
+      POS_DB_USERNAME: postgres
+      POS_DB_PASSWORD: postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo, pdo_pgsql, bcmath, gd, zip
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Composer audit
+        run: composer audit --no-interaction
+
+      - name: Pint
+        run: composer lint
+
+      - name: Static analysis
+        run: composer analyse
+
+      - name: Unit tests
+        run: php artisan test --testsuite=Unit

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\MasterData;
 
 use App\Http\Controllers\Controller;
 use App\Models\EcommerceBanner;
+use App\Support\UploadedImageExtension;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -486,9 +487,7 @@ class EcommerceBannerController extends Controller
         string $variant
     ): string {
         $extension = strtolower(
-            $file->getClientOriginalExtension()
-                ?: $file->extension()
-                ?: 'jpg'
+            UploadedImageExtension::resolve($file)
         );
 
         $fileName = implode('-', [

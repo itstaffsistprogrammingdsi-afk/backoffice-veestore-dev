@@ -146,7 +146,8 @@ class QueryDataTool extends AssistantTool
             return 'Query harus dimulai dengan SELECT atau WITH.';
         }
 
-        $normalized = strtolower(preg_replace('/\s+/', ' ', $sql) ?? $sql);
+        $normalized = $this->normalizeForInspection($sql);
+        $identifiers = $this->identifiers($normalized);
 
         if (preg_match('/\bpg_[a-z0-9_]+/', $normalized)) {
             return 'Fungsi dan katalog internal PostgreSQL tidak diizinkan.';
@@ -163,8 +164,24 @@ class QueryDataTool extends AssistantTool
         }
 
         foreach (config('assistant.blocked_tables', []) as $table) {
-            if (preg_match('/\b'.preg_quote(strtolower($table), '/').'\b/', $normalized)) {
+            $table = strtolower((string) $table);
+
+            if ($table !== '' && in_array($table, $identifiers, true)) {
                 return "Tabel [{$table}] tidak dapat dibaca oleh asisten.";
+            }
+        }
+
+        foreach (config('assistant.sensitive_columns', []) as $column) {
+            $column = strtolower((string) $column);
+
+            if ($column === '') {
+                continue;
+            }
+
+            foreach ($identifiers as $identifier) {
+                if (str_contains($identifier, $column)) {
+                    return "Kolom sensitif [{$column}] tidak dapat dibaca oleh asisten.";
+                }
             }
         }
 
@@ -173,8 +190,9 @@ class QueryDataTool extends AssistantTool
 
     private function validatePiiScope(string $sql): ?string
     {
-        $touchesCustomers = (bool) preg_match('/\b(?:from|join)\s+(?:"?[\w]+"?\.)?"?customers"?\b/i', $sql);
-        $touchesUsers = (bool) preg_match('/\b(?:from|join)\s+(?:"?[\w]+"?\.)?"?users"?\b/i', $sql);
+        $identifiers = $this->identifiers($this->normalizeForInspection($sql));
+        $touchesCustomers = in_array('customers', $identifiers, true);
+        $touchesUsers = in_array('users', $identifiers, true);
 
         if (! $touchesCustomers && ! $touchesUsers) {
             return null;
@@ -191,6 +209,24 @@ class QueryDataTool extends AssistantTool
         }
 
         return null;
+    }
+
+    private function normalizeForInspection(string $sql): string
+    {
+        $withoutStrings = preg_replace("/'(?:''|[^'])*'/s", "''", $sql) ?? $sql;
+        $withoutQuotedIdentifiers = str_replace('"', '', $withoutStrings);
+
+        return strtolower(preg_replace('/\s+/', ' ', $withoutQuotedIdentifiers) ?? $withoutQuotedIdentifiers);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function identifiers(string $normalizedSql): array
+    {
+        preg_match_all('/[a-z_][a-z0-9_]*/', $normalizedSql, $matches);
+
+        return array_values(array_unique($matches[0] ?? []));
     }
 
     /**

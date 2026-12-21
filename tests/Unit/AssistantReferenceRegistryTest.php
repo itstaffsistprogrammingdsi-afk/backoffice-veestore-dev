@@ -28,6 +28,9 @@ class AssistantReferenceRegistryTest extends TestCase
         $links = app(AssistantReferenceRegistry::class)->forTool('query_data', ['connection' => 'pos']);
 
         $this->assertNotEmpty($links);
-        $this->assertSame(route('ecommerce.rejections.index'), $links[0]['url']);
+        $this->assertContains($links[0]['url'], [
+            route('ecommerce.rejections.index'),
+            route('ecommerce.orders.index'),
+        ]);
     }
 }

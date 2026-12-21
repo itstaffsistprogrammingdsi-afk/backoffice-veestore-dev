@@ -31,6 +31,22 @@ class BackofficeRolePermissionSeeder extends Seeder
             'print label-print-requests',
             'approve store-opname-variance',
             'manage store-opname',
+            'create management-roles-backoffice',
+            'update management-roles-backoffice',
+            'delete management-roles-backoffice',
+            'update management-user-roles',
+            'update management-role-permissions',
+            'create management-account-users',
+            'update management-account-users',
+            'delete management-account-users',
+            'update ecommerce-orders',
+            'export monitoring-data-customer',
+            'update settings-app-points',
+            'update settings-app-stock-barrier-alerts',
+            'update settings-app-customer-loyalty-point-transaction-reward',
+            'update settings-app-affiliate-points-inviter',
+            'update settings-app-affiliate-points-invitee',
+            'view settings-integrations',
         ];
 
         DB::connection(self::CONNECTION)->transaction(function () use ($menuPermissions, $customPermissions) {
@@ -122,7 +138,8 @@ class BackofficeRolePermissionSeeder extends Seeder
                         'monitoring-promo-usage',
                         'monitoring-voucher-reject-report',
                         'monitoring-request-voucher',
-                    ])
+                    ]),
+                    ['update ecommerce-orders', 'export monitoring-data-customer']
                 ),
                 'Warehouse' => array_merge(
                     $edit([
@@ -209,7 +226,8 @@ class BackofficeRolePermissionSeeder extends Seeder
                         'monitoring-store-return-requests',
                         'monitoring-order-handled',
                         'monitoring-voucher-reject-report',
-                    ])
+                    ]),
+                    ['update ecommerce-orders']
                 ),
                 'HRD' => array_merge($menu([
                     'dashboard-analytics',
@@ -221,7 +239,23 @@ class BackofficeRolePermissionSeeder extends Seeder
                 'Management' => array_merge(
                     $viewPermissions,
                     $menuPermissions,
-                    ['approve management-label-requests', 'manage label-print-requests', 'create label-print-requests', 'print label-print-requests', 'approve store-opname-variance', 'manage store-opname', 'approve branch-store-schedule']
+                    [
+                        'approve management-label-requests',
+                        'manage label-print-requests',
+                        'create label-print-requests',
+                        'print label-print-requests',
+                        'approve store-opname-variance',
+                        'manage store-opname',
+                        'approve branch-store-schedule',
+                        'update ecommerce-orders',
+                        'export monitoring-data-customer',
+                        'update settings-app-points',
+                        'update settings-app-stock-barrier-alerts',
+                        'update settings-app-customer-loyalty-point-transaction-reward',
+                        'update settings-app-affiliate-points-inviter',
+                        'update settings-app-affiliate-points-invitee',
+                        'view settings-integrations',
+                    ]
                 ),
             ];
 

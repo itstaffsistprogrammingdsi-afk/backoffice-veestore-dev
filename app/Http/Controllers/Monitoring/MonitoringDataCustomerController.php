@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers\Monitoring;
 
-use Inertia\Inertia;
-use App\Exports\MonitoringDataCustomerExport;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\District;
@@ -11,9 +9,10 @@ use App\Models\PostalCode;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\Village;
+use App\Services\ReportExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Maatwebsite\Excel\Facades\Excel;
+use Inertia\Inertia;
 
 class MonitoringDataCustomerController extends Controller
 {
@@ -233,7 +232,7 @@ class MonitoringDataCustomerController extends Controller
 
         $birthdayRows = DB::query()
             ->fromSub(clone $query, 'x')
-            ->selectRaw("
+            ->selectRaw('
                 x.id,
                 x.name,
                 x.wa_number,
@@ -244,7 +243,7 @@ class MonitoringDataCustomerController extends Controller
                 x.registration_source_name,
                 x.province_name,
                 x.regency_name
-            ")
+            ')
             ->whereNotNull('x.date_of_birth')
             ->whereRaw('EXTRACT(MONTH FROM x.date_of_birth) = EXTRACT(MONTH FROM CURRENT_DATE)')
             ->orderByRaw('EXTRACT(DAY FROM x.date_of_birth)')
@@ -253,7 +252,7 @@ class MonitoringDataCustomerController extends Controller
 
         $newMemberRows = DB::query()
             ->fromSub(clone $query, 'x')
-            ->selectRaw("
+            ->selectRaw('
                 x.id,
                 x.name,
                 x.wa_number,
@@ -264,7 +263,7 @@ class MonitoringDataCustomerController extends Controller
                 x.registration_source_name,
                 x.province_name,
                 x.regency_name
-            ")
+            ')
             ->orderByDesc('x.created_at')
             ->limit(10)
             ->get();
@@ -306,7 +305,7 @@ class MonitoringDataCustomerController extends Controller
 
         $todayEcommerceRows = DB::query()
             ->fromSub(clone $query, 'x')
-            ->selectRaw("
+            ->selectRaw('
                 x.id,
                 x.name,
                 x.wa_number,
@@ -315,7 +314,7 @@ class MonitoringDataCustomerController extends Controller
                 x.created_at,
                 x.province_name,
                 x.regency_name
-            ")
+            ')
             ->where('x.registration_channel', 'ecommerce')
             ->whereRaw('DATE(x.created_at) = CURRENT_DATE')
             ->orderByDesc('x.created_at')
@@ -379,65 +378,65 @@ class MonitoringDataCustomerController extends Controller
             'title' => 'Data Customer',
             'description' => 'Laporan monitoring.',
             'data' => [
-            'rows' => $rows,
-            'filters' => $filters,
+                'rows' => $rows,
+                'filters' => $filters,
 
-            'name' => $filters['name'],
-            'email' => $filters['email'],
-            'waNumber' => $filters['wa_number'],
-            'gender' => $filters['gender'],
-            'provinceCode' => $filters['province_code'],
-            'regencyCode' => $filters['regency_code'],
-            'districtCode' => $filters['district_code'],
-            'villageCode' => $filters['village_code'],
-            'postalCode' => $filters['postal_code'],
-            'startDate' => $filters['start_date'],
-            'endDate' => $filters['end_date'],
-            'startBirthDate' => $filters['start_birth_date'],
-            'endBirthDate' => $filters['end_birth_date'],
-            'birthdayMonth' => $filters['birthday_month'],
-            'registrationChannel' => $filters['registration_channel'],
-            'registrationStoreId' => $filters['registration_store_id'],
-            'perPage' => $filters['per_page'],
-            'autoRefresh' => $filters['auto_refresh'],
+                'name' => $filters['name'],
+                'email' => $filters['email'],
+                'waNumber' => $filters['wa_number'],
+                'gender' => $filters['gender'],
+                'provinceCode' => $filters['province_code'],
+                'regencyCode' => $filters['regency_code'],
+                'districtCode' => $filters['district_code'],
+                'villageCode' => $filters['village_code'],
+                'postalCode' => $filters['postal_code'],
+                'startDate' => $filters['start_date'],
+                'endDate' => $filters['end_date'],
+                'startBirthDate' => $filters['start_birth_date'],
+                'endBirthDate' => $filters['end_birth_date'],
+                'birthdayMonth' => $filters['birthday_month'],
+                'registrationChannel' => $filters['registration_channel'],
+                'registrationStoreId' => $filters['registration_store_id'],
+                'perPage' => $filters['per_page'],
+                'autoRefresh' => $filters['auto_refresh'],
 
-            'summary' => $summary,
-            'channelChartRows' => $channelChartRows,
-            'genderChartRows' => $genderChartRows,
-            'ageGroupChartRows' => $ageGroupChartRows,
-            'demographicCompletenessRows' => $demographicCompletenessRows,
-            'provinceChartRows' => $provinceChartRows,
-            'regencyChartRows' => $regencyChartRows,
-            'storeChartRows' => $storeChartRows,
-            'memberDailyRows' => $memberDailyRows,
-            'birthdayRows' => $birthdayRows,
-            'newMemberRows' => $newMemberRows,
-            'todayStoreRows' => $todayStoreRows,
-            'todayStoreMemberRows' => $todayStoreMemberRows,
-            'todayEcommerceRows' => $todayEcommerceRows,
-            'customerMapPoints' => $customerMapPoints,
-            'customerMapLocated' => $customerMapPoints->count(),
-            'customerMapVillageLocated' => $customerMapPoints
-                ->where('accuracy', 'village')
-                ->count(),
+                'summary' => $summary,
+                'channelChartRows' => $channelChartRows,
+                'genderChartRows' => $genderChartRows,
+                'ageGroupChartRows' => $ageGroupChartRows,
+                'demographicCompletenessRows' => $demographicCompletenessRows,
+                'provinceChartRows' => $provinceChartRows,
+                'regencyChartRows' => $regencyChartRows,
+                'storeChartRows' => $storeChartRows,
+                'memberDailyRows' => $memberDailyRows,
+                'birthdayRows' => $birthdayRows,
+                'newMemberRows' => $newMemberRows,
+                'todayStoreRows' => $todayStoreRows,
+                'todayStoreMemberRows' => $todayStoreMemberRows,
+                'todayEcommerceRows' => $todayEcommerceRows,
+                'customerMapPoints' => $customerMapPoints,
+                'customerMapLocated' => $customerMapPoints->count(),
+                'customerMapVillageLocated' => $customerMapPoints
+                    ->where('accuracy', 'village')
+                    ->count(),
 
-            'provinces' => $provinces,
-            'stores' => $stores,
-            'selectedRegency' => $selectedRegency,
-            'selectedDistrict' => $selectedDistrict,
-            'selectedVillage' => $selectedVillage,
+                'provinces' => $provinces,
+                'stores' => $stores,
+                'selectedRegency' => $selectedRegency,
+                'selectedDistrict' => $selectedDistrict,
+                'selectedVillage' => $selectedVillage,
 
-            'genders' => [
-                'male' => 'Laki-laki',
-                'female' => 'Perempuan',
+                'genders' => [
+                    'male' => 'Laki-laki',
+                    'female' => 'Perempuan',
+                ],
+
+                'registrationChannels' => [
+                    'store' => 'Store',
+                    'ecommerce' => 'Ecommerce',
+                    'backoffice' => 'Backoffice',
+                ],
             ],
-
-            'registrationChannels' => [
-                'store' => 'Store',
-                'ecommerce' => 'Ecommerce',
-                'backoffice' => 'Backoffice',
-            ],
-        ],
             'filters' => request()->query(),
             'urls' => ['index' => url()->current(), 'export' => route('monitoring.data-customer.export')],
         ]);
@@ -445,28 +444,30 @@ class MonitoringDataCustomerController extends Controller
 
     public function export(Request $request)
     {
-        $filename = 'monitoring-data-customer-' . now()->format('Ymd_His') . '.xlsx';
+        abort_unless($request->user()?->can('export monitoring-data-customer'), 403);
 
-        return app(\App\Services\ReportExportService::class)->enqueue($request, 'customers', $filename);
+        $filename = 'monitoring-data-customer-'.now()->format('Ymd_His').'.xlsx';
+
+        return app(ReportExportService::class)->enqueue($request, 'customers', $filename);
     }
 
     private function filters(Request $request): array
     {
         $perPage = (int) $request->query('per_page', 10);
 
-        if (!in_array($perPage, [10, 25, 50, 100, 200], true)) {
+        if (! in_array($perPage, [10, 25, 50, 100, 200], true)) {
             $perPage = 10;
         }
 
         $registrationChannel = $request->query('registration_channel');
 
-        if (!in_array($registrationChannel, ['store', 'ecommerce', 'backoffice'], true)) {
+        if (! in_array($registrationChannel, ['store', 'ecommerce', 'backoffice'], true)) {
             $registrationChannel = null;
         }
 
         $gender = $request->query('gender');
 
-        if (!in_array($gender, ['male', 'female'], true)) {
+        if (! in_array($gender, ['male', 'female'], true)) {
             $gender = null;
         }
 
@@ -516,7 +517,7 @@ class MonitoringDataCustomerController extends Controller
                 ->where('province_code', $filters['province_code'])
                 ->exists();
 
-            if (!$validRegency) {
+            if (! $validRegency) {
                 $filters['regency_code'] = null;
                 $filters['district_code'] = null;
                 $filters['village_code'] = null;
@@ -529,7 +530,7 @@ class MonitoringDataCustomerController extends Controller
                 ->where('regency_code', $filters['regency_code'])
                 ->exists();
 
-            if (!$validDistrict) {
+            if (! $validDistrict) {
                 $filters['district_code'] = null;
                 $filters['village_code'] = null;
                 $filters['postal_code'] = '';
@@ -541,7 +542,7 @@ class MonitoringDataCustomerController extends Controller
                 ->where('district_code', $filters['district_code'])
                 ->exists();
 
-            if (!$validVillage) {
+            if (! $validVillage) {
                 $filters['village_code'] = null;
                 $filters['postal_code'] = '';
             }
@@ -727,7 +728,7 @@ class MonitoringDataCustomerController extends Controller
     {
         $provinceCode = $request->get('province_code');
 
-        if (!$provinceCode) {
+        if (! $provinceCode) {
             return response()->json(['results' => []]);
         }
 
@@ -744,7 +745,7 @@ class MonitoringDataCustomerController extends Controller
     {
         $regencyCode = $request->get('regency_code');
 
-        if (!$regencyCode) {
+        if (! $regencyCode) {
             return response()->json(['results' => []]);
         }
 
@@ -761,7 +762,7 @@ class MonitoringDataCustomerController extends Controller
     {
         $districtCode = $request->get('district_code');
 
-        if (!$districtCode) {
+        if (! $districtCode) {
             return response()->json(['results' => []]);
         }
 
@@ -781,7 +782,7 @@ class MonitoringDataCustomerController extends Controller
         $districtCode = $request->get('district_code');
         $villageCode = $request->get('village_code');
 
-        if (!$villageCode) {
+        if (! $villageCode) {
             return response()->json(['postal_code' => null]);
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Catalog\Support;
 
+use App\Support\UploadedImageExtension;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 
@@ -10,9 +11,7 @@ class BrandLogoStorage
     public function store(UploadedFile $file): string
     {
         $extension = strtolower(
-            $file->getClientOriginalExtension()
-                ?: $file->extension()
-                ?: 'jpg'
+            UploadedImageExtension::resolve($file)
         );
 
         $fileName = (string) Str::uuid().'.'.$extension;

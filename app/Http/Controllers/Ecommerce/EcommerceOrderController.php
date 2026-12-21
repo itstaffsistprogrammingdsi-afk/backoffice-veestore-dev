@@ -194,6 +194,8 @@ class EcommerceOrderController extends Controller
         StockReservationService $reservations,
         EcommerceRejectionHandoffService $rejectionHandoff
     ) {
+        abort_unless($request->user()?->can('update ecommerce-orders'), 403);
+
         $order = EcommerceOrder::findOrFail($id);
 
         if (strtolower((string) $order->status) !== 'paid') {

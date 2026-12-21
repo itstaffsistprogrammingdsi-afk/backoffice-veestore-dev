@@ -75,7 +75,7 @@ class McpTest extends TestCase
         $this->assertArrayHasKey('navigation', $payload);
     }
 
-    public function test_mcp_can_run_read_only_query_and_redacts_sensitive_columns(): void
+    public function test_mcp_query_data_rejects_sensitive_user_table(): void
     {
         $response = $this->withToken('test-mcp-token')
             ->postJson(route('mcp.endpoint'), [
@@ -92,12 +92,10 @@ class McpTest extends TestCase
             ])
             ->assertOk();
 
-        $payload = json_decode($response->json('result.content.0.text'), true);
+        $payload = json_decode((string) $response->json('result.content.0.text'), true);
 
-        $this->assertArrayHasKey('row_count', $payload);
-
-        if ($payload['row_count'] > 0) {
-            $this->assertSame('[REDACTED]', $payload['rows'][0]['password']);
-        }
+        $this->assertArrayHasKey('error', $payload);
+        $this->assertStringContainsString('users', (string) $payload['error']);
+        $this->assertArrayNotHasKey('rows', $payload);
     }
 }

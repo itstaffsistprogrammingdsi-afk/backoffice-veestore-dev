@@ -12,6 +12,8 @@ class IntegrationController extends Controller
 {
     public function edit(IntegrationReadinessService $readiness): Response
     {
+        abort_unless(request()->user()?->can('view settings-integrations'), 403);
+
         $providers = $readiness->all();
 
         return Inertia::render('Settings/Integrations', [
@@ -35,6 +37,8 @@ class IntegrationController extends Controller
 
     public function verify(IntegrationReadinessService $readiness): JsonResponse
     {
+        abort_unless(request()->user()?->can('view settings-integrations'), 403);
+
         $providers = $readiness->all();
 
         return response()->json([

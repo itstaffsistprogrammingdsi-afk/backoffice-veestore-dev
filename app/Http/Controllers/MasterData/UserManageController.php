@@ -5,7 +5,8 @@ namespace App\Http\Controllers\MasterData;
 use App\Http\Controllers\Controller;
 use App\Models\Store;
 use App\Models\User;
-use App\Models\Warehouse;            // ← tambahkan
+use App\Models\Warehouse;
+use App\Support\PrivilegedAccess;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -14,6 +15,8 @@ class UserManageController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless($request->user()?->can('view management-account-users'), 403);
+
         $q = trim((string) $request->get('q', ''));
 
         $users = User::with(['warehouses', 'stores']) // ← load stores juga
@@ -79,11 +82,13 @@ class UserManageController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless($request->user()?->can('create management-account-users'), 403);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'username' => ['required', 'string', 'max:100', 'unique:pgsql.users,username'],
             'email' => ['required', 'email', 'max:191', 'unique:pgsql.users,email'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8', 'max:255'],
 
             'wms_access' => ['nullable', 'boolean'],
             'backoffice_access' => ['nullable', 'boolean'],
@@ -114,11 +119,17 @@ class UserManageController extends Controller
 
     public function update(Request $request, User $user)
     {
+        abort_unless($request->user()?->can('update management-account-users'), 403);
+
+        if (! PrivilegedAccess::canManageUser($request->user(), $user)) {
+            abort(403, 'Anda tidak dapat mengubah akun pengguna ini.');
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'username' => ['required', 'string', 'max:100', Rule::unique('pgsql.users', 'username')->ignore($user->id)],
             'email' => ['required', 'email', 'max:191', Rule::unique('pgsql.users', 'email')->ignore($user->id)],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', 'min:8', 'max:255'],
 
             'wms_access' => ['nullable', 'boolean'],
             'backoffice_access' => ['nullable', 'boolean'],
@@ -148,8 +159,18 @@ class UserManageController extends Controller
             ->with('success', 'Pengguna berhasil diperbarui.');
     }
 
-    public function destroy(User $user)
+    public function destroy(Request $request, User $user)
     {
+        abort_unless($request->user()?->can('delete management-account-users'), 403);
+
+        if ($request->user()->is($user)) {
+            abort(403, 'Anda tidak dapat menghapus akun sendiri.');
+        }
+
+        if (! PrivilegedAccess::canManageUser($request->user(), $user)) {
+            abort(403, 'Anda tidak dapat menghapus akun pengguna ini.');
+        }
+
         // lepas relasi dulu biar FK aman
         $user->warehouses()->detach();
         $user->stores()->detach(); // ← lepas relasi stores

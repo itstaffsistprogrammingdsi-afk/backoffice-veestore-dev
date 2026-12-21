@@ -8,7 +8,11 @@ class UpdateAffiliatePointsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $user = $this->user();
+
+        return $user !== null
+            && ($user->can('update settings-app-affiliate-points-inviter')
+                || $user->can('update settings-app-affiliate-points-invitee'));
     }
 
     public function rules(): array
